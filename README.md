@@ -135,6 +135,7 @@ Wheel（滚轮）+ Skip（跳过）。
 
 ## 更新日志
 
+- **v1.4.1** 音量键接管不再改变音量：观察者锁 + 多次还原 + `MODIFY_AUDIO_SETTINGS`
 - **v1.4.0** 加回音量键接管：Shizuku 跑 `getevent -l` 旁听音量键（免无障碍），按下触发滚轮并还原音量
 - **v1.3.0** 修复「一直卡在正在连接注入服务」：改用 `Shizuku.newProcess` 起 `app_process` 注入进程（不再依赖 Shizuku 的 UserService），stdin/stdout 收发命令；状态栏显示注入进程 uid 与错误原因
 - **v1.2.0** 移除无障碍服务（实测无效）；Shizuku 绑定加超时重试与文件日志
