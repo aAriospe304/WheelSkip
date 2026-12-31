@@ -1,35 +1,36 @@
 package com.ariospe.wheelskip.shizuku;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.os.IBinder;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.lang.reflect.Method;
+
 import rikka.shizuku.Shizuku;
 
-/** 管理 Shizuku 授权与 UserService 绑定（带超时重试，避免一直卡在「正在连接」）。 */
+/**
+ * 管理 Shizuku 授权与注入进程（ShellInjector）。
+ * 不再依赖 Shizuku 的 UserService：改为 Shizuku.newProcess 起 app_process。
+ */
 public final class ShizukuManager {
     private static final String TAG = "WheelSkip.Shizuku";
     public static final int REQUEST_PERMISSION = 4201;
-    private static final long BIND_TIMEOUT_MS = 5000;
+    private static final long RETRY_INTERVAL_MS = 4000;
 
     public interface StateListener {
         void onStateChanged();
     }
 
     private static Context sAppContext;
-    private static IInputService sService;
-    private static long sBindTime;
-    private static boolean sBinding;
+    private static ShellInjector sInjector;
+    private static boolean sConnecting;
+    private static long sLastAttempt;
     private static boolean sInitialized;
     private static StateListener sListener;
     private static volatile String sLastError = "";
-    private static Shizuku.UserServiceArgs sArgs;
 
-    /** 把关键事件同时写到应用外部目录，方便排查（Android/data/com.ariospe.wheelskip/files/wheelskip.log）。 */
+    /** 关键事件同时写到应用外部目录，方便排查（Android/data/com.ariospe.wheelskip/files/wheelskip.log）。 */
     private static void fileLog(String line) {
         Log.i(TAG, line);
         Context ctx = sAppContext;
@@ -49,25 +50,6 @@ public final class ShizukuManager {
         } catch (Throwable ignored) {
         }
     }
-
-    private static final ServiceConnection CONNECTION = new ServiceConnection() {
-        @Override
-        public void onServiceConnected(ComponentName name, IBinder binder) {
-            sBinding = false;
-            sService = IInputService.Stub.asInterface(binder);
-            sLastError = "";
-            fileLog("user service connected, uid=" + uid());
-            notifyState();
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            sBinding = false;
-            sService = null;
-            fileLog("user service disconnected");
-            notifyState();
-        }
-    };
 
     private ShizukuManager() {
     }
@@ -90,8 +72,11 @@ public final class ShizukuManager {
             @Override
             public void onBinderDead() {
                 fileLog("binder dead");
-                sService = null;
-                sBinding = false;
+                ShellInjector inj = sInjector;
+                sInjector = null;
+                if (inj != null) {
+                    inj.destroy();
+                }
                 notifyState();
             }
         });
@@ -101,7 +86,7 @@ public final class ShizukuManager {
                 fileLog("permission result code=" + requestCode + " grant=" + grantResult);
                 if (requestCode == REQUEST_PERMISSION
                         && grantResult == PackageManager.PERMISSION_GRANTED) {
-                    bind();
+                    connect();
                 }
                 notifyState();
             }
@@ -143,29 +128,23 @@ public final class ShizukuManager {
         try {
             Shizuku.requestPermission(REQUEST_PERMISSION);
         } catch (Throwable t) {
-            Log.e(TAG, "requestPermission failed", t);
+            fileLog("requestPermission failed: " + t);
             sLastError = t.getClass().getSimpleName() + ": " + t.getMessage();
         }
     }
 
     public static boolean isConnected() {
-        return sService != null;
-    }
-
-    public static IInputService getService() {
-        return sService;
+        ShellInjector inj = sInjector;
+        return inj != null && inj.isAlive();
     }
 
     public static int uid() {
-        IInputService s = sService;
-        if (s == null) {
-            return -1;
-        }
-        try {
-            return s.getUid();
-        } catch (Throwable t) {
-            return -1;
-        }
+        ShellInjector inj = sInjector;
+        return inj != null ? inj.remoteUid() : -1;
+    }
+
+    public static String lastError() {
+        return sLastError;
     }
 
     /** Shizuku 服务端 API 版本（-1 表示未安装/未连接）。 */
@@ -186,35 +165,60 @@ public final class ShizukuManager {
         }
     }
 
-    public static String lastError() {
-        return sLastError;
+    /** 反射调用 Shizuku 的私有 newProcess（api 13.1.5 里是 private static）。 */
+    static Process newProcess(String[] cmd, String[] env, String dir) {
+        try {
+            Method m = Shizuku.class.getDeclaredMethod("newProcess",
+                    String[].class, String[].class, String.class);
+            m.setAccessible(true);
+            return (Process) m.invoke(null, cmd, env, dir);
+        } catch (Throwable t) {
+            fileLog("newProcess failed: " + t);
+            return null;
+        }
     }
 
-    public static void bind() {
-        if (sAppContext == null || !hasPermission() || sService != null) {
+    /** 启动注入进程（异步、带节流）。 */
+    public static void connect() {
+        if (sAppContext == null || !hasPermission() || isConnected()) {
             return;
         }
-        long now = SystemClock.uptimeMillis();
-        if (sBinding && now - sBindTime < BIND_TIMEOUT_MS) {
-            return;
-        }
-        sBinding = true;
-        sBindTime = now;
-        try {
-            if (sArgs == null) {
-                sArgs = new Shizuku.UserServiceArgs(
-                        new ComponentName(sAppContext, InputService.class))
-                        .daemon(false)
-                        .processNameSuffix("wheelskip")
-                        .debuggable(false)
-                        .version(1);
+        synchronized (ShizukuManager.class) {
+            if (sConnecting) {
+                return;
             }
-            Shizuku.bindUserService(sArgs, CONNECTION);
-            fileLog("bindUserService requested");
-        } catch (Throwable t) {
-            sBinding = false;
-            sLastError = t.getClass().getSimpleName() + ": " + t.getMessage();
-            fileLog("bindUserService failed: " + t);
+            long now = SystemClock.uptimeMillis();
+            if (now - sLastAttempt < RETRY_INTERVAL_MS) {
+                return;
+            }
+            sLastAttempt = now;
+            sConnecting = true;
         }
+        fileLog("starting injector process...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ShellInjector injector = new ShellInjector();
+                boolean ok = injector.start(sAppContext);
+                synchronized (ShizukuManager.class) {
+                    sConnecting = false;
+                    if (ok) {
+                        sInjector = injector;
+                        sLastError = "";
+                        fileLog("injector ready, uid=" + injector.remoteUid());
+                    } else {
+                        sLastError = injector.error();
+                        fileLog("injector start failed: " + sLastError);
+                    }
+                }
+                notifyState();
+            }
+        }, "wheelskip-connect").start();
+    }
+
+    /** 注入一次滚轮事件。 */
+    public static boolean inject(int x, int y, float vScroll) {
+        ShellInjector inj = sInjector;
+        return inj != null && inj.inject(x, y, vScroll);
     }
 }

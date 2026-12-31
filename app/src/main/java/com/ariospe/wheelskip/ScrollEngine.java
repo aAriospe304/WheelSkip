@@ -7,7 +7,6 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.WindowManager;
 
-import com.ariospe.wheelskip.shizuku.IInputService;
 import com.ariospe.wheelskip.shizuku.ShizukuManager;
 
 import java.util.concurrent.ExecutorService;
@@ -50,7 +49,7 @@ public final class ScrollEngine {
         ScrollEngine engine = get(context);
         ShizukuManager.init(engine.mContext);
         if (ShizukuManager.hasPermission()) {
-            ShizukuManager.bind();
+            ShizukuManager.connect();
         }
     }
 
@@ -70,8 +69,7 @@ public final class ScrollEngine {
             }
             return;
         }
-        final IInputService service = ShizukuManager.getService();
-        if (service == null) {
+        if (!ShizukuManager.isConnected()) {
             if (callback != null) {
                 callback.onDone(0, count, false);
             }
@@ -89,7 +87,7 @@ public final class ScrollEngine {
                     float vScroll = direction > 0 ? (invert ? VSCROLL_STEP : -VSCROLL_STEP)
                             : (invert ? -VSCROLL_STEP : VSCROLL_STEP);
                     for (int i = 0; i < count; i++) {
-                        boolean ok = service.scroll(point[0], point[1], vScroll, 0);
+                        boolean ok = ShizukuManager.inject(point[0], point[1], vScroll);
                         if (ok) {
                             anyOk = true;
                             done++;

@@ -370,8 +370,8 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             return;
         }
         if (ShizukuManager.hasPermission()) {
-            ShizukuManager.bind();
-            toast("已授权，正在连接注入服务…");
+            ShizukuManager.connect();
+            toast("已授权，正在启动注入进程…");
         } else {
             ShizukuManager.requestPermission();
             toast("请在 Shizuku 弹窗里点「允许」");
@@ -441,10 +441,10 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         } else {
             String err = ShizukuManager.lastError();
             shizukuText = "● Shizuku：已授权（API " + version + "，服务端 uid="
-                    + ShizukuManager.serverUid() + "），正在连接注入服务…"
+                    + ShizukuManager.serverUid() + "），正在启动注入进程…"
                     + (err.isEmpty() ? "" : "\n   上次错误：" + err);
             shizukuColor = 0xFF22D3EE;
-            ShizukuManager.bind();
+            ShizukuManager.connect();
         }
         tvShizuku.setText(shizukuText);
         tvShizuku.setTextColor(shizukuColor);
