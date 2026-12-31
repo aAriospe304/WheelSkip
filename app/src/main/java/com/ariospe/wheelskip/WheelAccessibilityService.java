@@ -16,10 +16,31 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 public class WheelAccessibilityService extends AccessibilityService {
     private static final String TAG = "WheelSkip.A11y";
+    private static volatile WheelAccessibilityService sInstance;
+
+    /** 当前运行中的无障碍服务实例；未开启时为 null。 */
+    public static WheelAccessibilityService getInstance() {
+        return sInstance;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        sInstance = this;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (sInstance == this) {
+            sInstance = null;
+        }
+        super.onDestroy();
+    }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        sInstance = this;
         ScrollEngine.init(this);
         AccessibilityServiceInfo info = getServiceInfo();
         if (info != null) {

@@ -12,6 +12,7 @@ public final class Prefs {
     public static final String KEY_VOLUME_KEYS = "volume_keys";
     public static final String KEY_OVERLAY = "overlay";
     public static final String KEY_INVERT = "invert";
+    public static final String KEY_MODE = "mode";
     public static final String KEY_BTN_X = "btn_x";
     public static final String KEY_BTN_Y = "btn_y";
 
@@ -43,6 +44,15 @@ public final class Prefs {
 
     public static boolean isInvert(Context context) {
         return get(context).getBoolean(KEY_INVERT, false);
+    }
+
+    /** 0=自动(滚轮优先) 1=仅滚轮(Shizuku) 2=仅无障碍(免 Shizuku)。 */
+    public static int getMode(Context context) {
+        return clamp(get(context).getInt(KEY_MODE, AccessibilityScroller.MODE_AUTO), 0, 2);
+    }
+
+    public static void setMode(Context context, int mode) {
+        get(context).edit().putInt(KEY_MODE, mode).apply();
     }
 
     public static int getBtnX(Context context) {

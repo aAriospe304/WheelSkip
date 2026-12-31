@@ -19,6 +19,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -40,6 +42,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
     private Switch swOverlay;
     private Switch swVolume;
     private Switch swInvert;
+    private RadioGroup rgMode;
     private SeekBar sbCount;
     private SeekBar sbInterval;
     private SharedPreferences prefs;
@@ -150,6 +153,26 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         buttons.addView(btnOverlay, weightLp());
         buttons.addView(btnA11y, weightLp());
         root.addView(buttons, btnRowLp);
+
+        root.addView(sectionTitle("滚动方式"));
+
+        rgMode = new RadioGroup(this);
+        rgMode.setOrientation(RadioGroup.VERTICAL);
+        RadioButton rbAuto = new RadioButton(this);
+        rbAuto.setId(1);
+        rbAuto.setText("自动（有 Shizuku 用滚轮，否则用无障碍）");
+        RadioButton rbWheel = new RadioButton(this);
+        rbWheel.setId(2);
+        rbWheel.setText("仅滚轮（需要 Shizuku）");
+        RadioButton rbA11y = new RadioButton(this);
+        rbA11y.setId(3);
+        rbA11y.setText("仅无障碍（免 Shizuku）");
+        for (RadioButton rb : new RadioButton[]{rbAuto, rbWheel, rbA11y}) {
+            rb.setTextColor(0xFFFFFFFF);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            rgMode.addView(rb);
+        }
+        root.addView(rgMode);
 
         root.addView(sectionTitle("参数"));
 
@@ -361,6 +384,20 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             }
         });
 
+        rgMode.check(Prefs.getMode(this) + 1);
+        rgMode.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                if (syncing) {
+                    return;
+                }
+                int mode = checkedId - 1;
+                Prefs.setMode(MainActivity.this, mode);
+                log("滚动方式 = " + (mode == 0 ? "自动" : mode == 1 ? "滚轮" : "无障碍"));
+                refreshStatus();
+            }
+        });
+
         syncing = false;
     }
 
@@ -369,6 +406,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         swInvert.setChecked(Prefs.isInvert(this));
         swOverlay.setChecked(Prefs.isOverlayEnabled(this));
         swVolume.setChecked(Prefs.isVolumeKeysEnabled(this));
+        rgMode.check(Prefs.getMode(this) + 1);
         syncing = false;
     }
 
@@ -433,7 +471,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
 
     private void test(final int direction) {
         if (!ScrollEngine.get(this).isReady()) {
-            toast("Shizuku 注入服务未连接：先点「① 授权 Shizuku」");
+            toast("当前滚动方式不可用：请授权 Shizuku，或开启无障碍服务");
             return;
         }
         final int count = Prefs.getCount(this);
@@ -474,7 +512,9 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         tvOverlay.setText("● 悬浮窗权限：" + (Settings.canDrawOverlays(this) ? "已授权" : "未授权"));
         tvOverlay.setTextColor(Settings.canDrawOverlays(this) ? 0xFF34D399 : 0xFFF59E0B);
 
-        tvA11y.setText("● 无障碍服务：" + (isAccessibilityEnabled() ? "已开启" : "未开启"));
+        tvA11y.setText("● 无障碍服务：" + (isAccessibilityEnabled()
+                ? (WheelAccessibilityService.getInstance() != null ? "已开启（运行中）" : "已开启")
+                : "未开启"));
         tvA11y.setTextColor(isAccessibilityEnabled() ? 0xFF34D399 : 0xFFF59E0B);
     }
 
