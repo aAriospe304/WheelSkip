@@ -150,6 +150,11 @@ public final class ShizukuManager {
         return sLastError;
     }
 
+    /** 写一行日志到 wheelskip.log（VolumeKeys 等类共用）。 */
+    public static void log(String line) {
+        fileLog(line);
+    }
+
     /** Shizuku 服务端 API 版本（-1 表示未安装/未连接）。 */
     public static int serverVersion() {
         try {

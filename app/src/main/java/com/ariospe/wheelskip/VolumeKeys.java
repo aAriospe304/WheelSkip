@@ -1,27 +1,32 @@
 package com.ariospe.wheelskip;
 
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import com.ariospe.wheelskip.shizuku.ShizukuManager;
 
 /**
  * 音量键接管（不需要无障碍、不需要 root）：
  * 用 Shizuku 以 shell 身份跑 {@code getevent -l} 旁听音量键，检测到按下后触发滚轮，
- * 并把系统因此产生的音量变化还原。
+ * 并把系统因此产生的音量变化还原（多次还原 + 观察者锁，防止被系统后到的更新覆盖）。
  */
 public final class VolumeKeys {
-    private static final String TAG = "WheelSkip.VolKeys";
-    private static final long RESTORE_DELAY_MS = 150;
+    private static final long KEY_WINDOW_MS = 1000;
 
     private static VolumeKeyWatcher sWatcher;
     private static AudioManager sAudio;
     private static Context sContext;
+    private static ContentObserver sObserver;
     private static final Handler sHandler = new Handler(Looper.getMainLooper());
     private static volatile int sLastVolume = -1;
+    private static volatile int sLockTarget = -1;
+    private static volatile long sLockUntil;
 
     private VolumeKeys() {
     }
@@ -37,6 +42,20 @@ public final class VolumeKeys {
         }
         sAudio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         sLastVolume = sAudio != null ? sAudio.getStreamVolume(AudioManager.STREAM_MUSIC) : -1;
+        if (sObserver == null) {
+            sObserver = new ContentObserver(sHandler) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    onVolumeChanged();
+                }
+            };
+            try {
+                ContentResolver cr = ctx.getContentResolver();
+                cr.registerContentObserver(
+                        Settings.System.getUriFor("volume_music"), false, sObserver);
+            } catch (Throwable ignored) {
+            }
+        }
 
         VolumeKeyWatcher watcher = new VolumeKeyWatcher(new VolumeKeyWatcher.Listener() {
             @Override
@@ -45,11 +64,11 @@ public final class VolumeKeys {
             }
         });
         if (!watcher.start()) {
-            Log.w(TAG, "getevent watcher failed to start");
+            ShizukuManager.log("getevent watcher failed to start");
             return;
         }
         sWatcher = watcher;
-        Log.i(TAG, "volume key watcher started");
+        ShizukuManager.log("volume key watcher started");
     }
 
     public static synchronized void stop() {
@@ -78,20 +97,58 @@ public final class VolumeKeys {
             return;
         }
         final int target = sLastVolume;
+        if (target >= 0) {
+            sLockTarget = target;
+            sLockUntil = SystemClock.uptimeMillis() + KEY_WINDOW_MS;
+        }
+        if (sAudio != null) {
+            ShizukuManager.log("volkey " + (down ? "down" : "up") + " target=" + target
+                    + " cur=" + sAudio.getStreamVolume(AudioManager.STREAM_MUSIC));
+        }
         ScrollEngine.get(ctx).fire(down ? 1 : -1, Prefs.getCount(ctx), Prefs.getInterval(ctx), null);
         if (target >= 0) {
-            // 音量键同时会调音量：等系统处理完，把音量设回按键前的值
-            sHandler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (sAudio != null) {
-                            sAudio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }, RESTORE_DELAY_MS);
+            // 系统处理按键后音量会变：立刻还原，并在之后补几次，保证最终音量不变
+            restore(target, 0);
+            restore(target, 120);
+            restore(target, 350);
+            restore(target, 700);
         }
+    }
+
+    /** 观察者：按键窗口内任何音量变化都立即拉回按键前的值。 */
+    private static void onVolumeChanged() {
+        if (sAudio == null) {
+            return;
+        }
+        try {
+            int current = sAudio.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int target = sLockTarget;
+            if (target >= 0 && SystemClock.uptimeMillis() < sLockUntil && current != target) {
+                sAudio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                current = target;
+            }
+            if (SystemClock.uptimeMillis() >= sLockUntil) {
+                sLastVolume = current;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void restore(final int target, long delayMs) {
+        sHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (sAudio != null
+                            && sAudio.getStreamVolume(AudioManager.STREAM_MUSIC) != target) {
+                        sAudio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                    }
+                    if (SystemClock.uptimeMillis() >= sLockUntil) {
+                        sLastVolume = target;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }, delayMs);
     }
 }
