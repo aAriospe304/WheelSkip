@@ -40,6 +40,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
     private TextView tvLog;
     private Switch swOverlay;
     private Switch swInvert;
+    private Switch swVolume;
     private SeekBar sbCount;
     private SeekBar sbInterval;
     private SharedPreferences prefs;
@@ -185,6 +186,12 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         swOverlay.setTextColor(0xFFFFFFFF);
         swOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         root.addView(swOverlay);
+
+        swVolume = new Switch(this);
+        swVolume.setText("音量键接管（音量下 ↓，音量上 ↑，免无障碍）");
+        swVolume.setTextColor(0xFFFFFFFF);
+        swVolume.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        root.addView(swVolume);
 
         root.addView(sectionTitle("测试"));
 
@@ -352,6 +359,17 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             }
         });
 
+        swVolume.setChecked(Prefs.isVolumeKeysEnabled(this));
+        swVolume.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if (syncing) {
+                    return;
+                }
+                onVolumeToggle(isChecked);
+            }
+        });
+
         syncing = false;
     }
 
@@ -359,6 +377,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         syncing = true;
         swInvert.setChecked(Prefs.isInvert(this));
         swOverlay.setChecked(Prefs.isOverlayEnabled(this));
+        swVolume.setChecked(Prefs.isVolumeKeysEnabled(this));
         syncing = false;
     }
 
@@ -402,6 +421,16 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             log("悬浮按钮：关");
         }
         refreshStatus();
+    }
+
+    private void onVolumeToggle(boolean on) {
+        if (on && !ShizukuManager.isConnected()) {
+            swVolume.setChecked(false);
+            toast("请先让 Shizuku 注入进程连接成功");
+            return;
+        }
+        VolumeKeys.setEnabled(this, on);
+        log("音量键接管：" + (on ? "开" : "关"));
     }
 
     private void test(final int direction) {
@@ -448,6 +477,10 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         }
         tvShizuku.setText(shizukuText);
         tvShizuku.setTextColor(shizukuColor);
+
+        if (Prefs.isVolumeKeysEnabled(this) && ShizukuManager.isConnected()) {
+            VolumeKeys.startIfNeeded(this);
+        }
 
         tvOverlay.setText("● 悬浮窗权限：" + (Settings.canDrawOverlays(this) ? "已授权" : "未授权"));
         tvOverlay.setTextColor(Settings.canDrawOverlays(this) ? 0xFF34D399 : 0xFFF59E0B);

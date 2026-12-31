@@ -11,6 +11,7 @@ public final class Prefs {
     public static final String KEY_INTERVAL = "interval";
     public static final String KEY_OVERLAY = "overlay";
     public static final String KEY_INVERT = "invert";
+    public static final String KEY_VOLUME_KEYS = "volume_keys";
     public static final String KEY_BTN_X = "btn_x";
     public static final String KEY_BTN_Y = "btn_y";
 
@@ -38,6 +39,10 @@ public final class Prefs {
 
     public static boolean isInvert(Context context) {
         return get(context).getBoolean(KEY_INVERT, false);
+    }
+
+    public static boolean isVolumeKeysEnabled(Context context) {
+        return get(context).getBoolean(KEY_VOLUME_KEYS, false);
     }
 
     public static int getBtnX(Context context) {

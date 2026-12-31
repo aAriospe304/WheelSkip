@@ -5,6 +5,8 @@ import android.content.pm.PackageManager;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.ariospe.wheelskip.VolumeKeys;
+
 import java.lang.reflect.Method;
 
 import rikka.shizuku.Shizuku;
@@ -77,6 +79,7 @@ public final class ShizukuManager {
                 if (inj != null) {
                     inj.destroy();
                 }
+                VolumeKeys.stop();
                 notifyState();
             }
         });
@@ -166,7 +169,7 @@ public final class ShizukuManager {
     }
 
     /** 反射调用 Shizuku 的私有 newProcess（api 13.1.5 里是 private static）。 */
-    static Process newProcess(String[] cmd, String[] env, String dir) {
+    public static Process newProcess(String[] cmd, String[] env, String dir) {
         try {
             Method m = Shizuku.class.getDeclaredMethod("newProcess",
                     String[].class, String[].class, String.class);
@@ -206,6 +209,7 @@ public final class ShizukuManager {
                         sInjector = injector;
                         sLastError = "";
                         fileLog("injector ready, uid=" + injector.remoteUid());
+                        VolumeKeys.startIfNeeded(sAppContext);
                     } else {
                         sLastError = injector.error();
                         fileLog("injector start failed: " + sLastError);
