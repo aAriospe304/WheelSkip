@@ -15,8 +15,8 @@ public final class Prefs {
     public static final String KEY_BTN_X = "btn_x";
     public static final String KEY_BTN_Y = "btn_y";
 
-    public static final int DEFAULT_COUNT = 5;
-    public static final int DEFAULT_INTERVAL = 100;
+    public static final int DEFAULT_COUNT = 15;
+    public static final int DEFAULT_INTERVAL = 10;
 
     private Prefs() {
     }

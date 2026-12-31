@@ -16,7 +16,7 @@
 **WheelSkip** 把「鼠标滚轮」变成安卓系统级的输入事件，再注入到前台 App：
 
 - 🟦 **悬浮球**：单击 = 向下滚 N 次（下一个视频 / 跳过广告），长按 = 向上滚 N 次，可随意拖动
-- 🔢 **次数自定**：1 ~ 30 次，间隔 0 ~ 500 ms，方向可反转
+- 🔢 **次数自定**：默认 15 次 / 间隔 10 ms（1 ~ 30 次、0 ~ 500 ms 可调），方向可反转
 - 🔓 **不需要 Root**（需要 [Shizuku](https://shizuku.rikka.app/) 授权）
 - 🪶 零第三方 UI 库、零广告 SDK；**滚动不依赖无障碍**（无障碍只用来拦截音量键）
 - 📄 代码不到 900 行
@@ -92,8 +92,8 @@
 
 | 设置 | 默认 | 范围 |
 |---|---|---|
-| 每次滚动次数 | 5 | 1 ~ 30 |
-| 滚动间隔 | 100 ms | 0 ~ 500 ms |
+| 每次滚动次数 | 15 | 1 ~ 30 |
+| 滚动间隔 | 10 ms | 0 ~ 500 ms |
 | 方向反转 | 关 | 开 / 关 |
 | 悬浮按钮 | 关 | 开 / 关 |
 
@@ -106,8 +106,8 @@
 **无 Gradle（只用 Android SDK + JDK 17）**：
 
 ```bash
-bash scripts/build.sh
-# 产物：app/build/outputs/apk/debug/WheelSkip-debug.apk
+bash scripts/build.sh            # 主版本 -> app/build/outputs/apk/debug/WheelSkip-debug.apk
+bash scripts/build.sh hongguo    # 红果短剧专用版 -> app/build/outputs/apk/hongguo/WheelSkip-Hongguo-debug.apk
 ```
 
 脚本只依赖：
@@ -115,6 +115,15 @@ bash scripts/build.sh
 - Android SDK（`ANDROID_HOME`，platform 33 + build-tools 35）
 - JDK 17（`JDK_HOME`）
 - 首次构建会从 Maven Central 下载 Shizuku 的 `api` / `provider` / `aidl` / `shared` 四个 AAR
+
+## 红果短剧专用版
+
+同仓库里的 `flavors/hongguo` 是红果短剧专用版本（独立包名 `com.ariospe.wheelskip.hongguo`，可与主版本共存）：
+
+- 应用名「红果跳广」，红橙配色 + 播放三角图标
+- 默认 15 次 / 10 ms，更快划走短剧里的广告
+- 功能与主版本完全一致（悬浮球、音量键接管、次数/间隔/方向反转）
+- 构建：`bash scripts/build.sh hongguo`；Release 见 [hongguo-v1.5.1](../../releases/tag/hongguo-v1.5.1)
 
 ## 常见问题
 
@@ -135,6 +144,7 @@ Wheel（滚轮）+ Skip（跳过）。
 
 ## 更新日志
 
+- **v1.5.1** 默认滚动改为 15 次 / 10 ms；新增「恢复默认」按钮；新增红果短剧专用版（独立包名 + 红橙主题 + 新图标）
 - **v1.5.0** 音量键改用无障碍拦截并消费（音量不变、不弹音量条），滚动仍走 Shizuku 注入
 - **v1.4.1** 音量键接管不再改变音量：观察者锁 + 多次还原 + `MODIFY_AUDIO_SETTINGS`（已废弃）
 - **v1.4.0** 加回音量键接管：Shizuku 跑 `getevent -l` 旁听音量键（免无障碍），按下触发滚轮并还原音量

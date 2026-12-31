@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # WheelSkip 无 Gradle 构建脚本：只用 Android SDK 自带工具 + JDK 17 直接出 APK。
-# 用法：bash scripts/build.sh
+# 用法：bash scripts/build.sh          # 主版本
+#       bash scripts/build.sh hongguo  # 红果短剧专用版
 #
 # 注意：Windows 下 MSYS 不做路径转换，这里统一用 D:/... 这种「混合路径」传给原生工具。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
+FLAVOR="${1:-main}"
 
 # ---------- 找 SDK ----------
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
@@ -98,21 +100,40 @@ SHARED_JAR="$BUILD/libs/shared/classes.jar"
 DEPS="$API_JAR$CP_SEP$PROVIDER_JAR$CP_SEP$AIDL_JAR$CP_SEP$SHARED_JAR"
 
 # ---------- 1. aapt2 编译资源 ----------
+if [ "$FLAVOR" = "hongguo" ]; then
+  echo "flavor      = hongguo (红果短剧专用版)"
+  RES_SRC="$BUILD/res_src"
+  rm -rf "$RES_SRC"
+  mkdir -p "$RES_SRC"
+  cp -r "$ROOT/app/src/main/res/." "$RES_SRC/"
+  cp -r "$ROOT/flavors/hongguo/res/." "$RES_SRC/"
+  MANIFEST="$ROOT/flavors/hongguo/AndroidManifest.xml"
+  EXTRA_LINK="--custom-package com.ariospe.wheelskip"
+  OUT_DIR="$ROOT/app/build/outputs/apk/hongguo"
+  OUT_NAME="WheelSkip-Hongguo-debug.apk"
+else
+  RES_SRC="$ROOT/app/src/main/res"
+  MANIFEST="$ROOT/app/src/main/AndroidManifest.xml"
+  EXTRA_LINK=""
+  OUT_DIR="$ROOT/app/build/outputs/apk/debug"
+  OUT_NAME="WheelSkip-debug.apk"
+fi
 rm -f "$BUILD/res.zip" "$BUILD/base.apk" "$BUILD/aligned.apk"
 rm -rf "$BUILD/dex"
 mkdir -p "$BUILD/dex"
-"$AAPT2" compile --dir "$ROOT/app/src/main/res" -o "$BUILD/res.zip"
+"$AAPT2" compile --dir "$RES_SRC" -o "$BUILD/res.zip"
 
 # ---------- 2. aapt2 链接资源 + 清单，生成 R.java ----------
 rm -rf "$BUILD/gen"
 mkdir -p "$BUILD/gen"
 "$AAPT2" link -o "$BUILD/base.apk" \
   -I "$PLATFORM_JAR" \
-  --manifest "$ROOT/app/src/main/AndroidManifest.xml" \
+  --manifest "$MANIFEST" \
   -R "$BUILD/res.zip" \
   --java "$BUILD/gen" \
+  $EXTRA_LINK \
   --min-sdk-version 26 --target-sdk-version 33 \
-  --version-code 8 --version-name 1.5.0 \
+  --version-code 9 --version-name 1.5.1 \
   --auto-add-overlay
 
 # ---------- 3. javac ----------
@@ -146,9 +167,8 @@ if [ ! -f "$KS" ]; then
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
-OUT_DIR="$ROOT/app/build/outputs/apk/debug"
 mkdir -p "$OUT_DIR"
-OUT="$OUT_DIR/WheelSkip-debug.apk"
+OUT="$OUT_DIR/$OUT_NAME"
 "$JAVA" -jar "$BT/lib/apksigner.jar" sign \
   --ks "$KS" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey \
   --out "$OUT" "$BUILD/aligned.apk"

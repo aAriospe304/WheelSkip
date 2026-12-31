@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">红果跳广</string>
+    <string name="a11y_label">红果跳广 音量键滚轮</string>
+    <string name="a11y_description">拦截音量键并把它变成滚轮：音量下 = 向下滚，音量上 = 向上滚。只拦截按键，不读取屏幕内容。</string>
+</resources>

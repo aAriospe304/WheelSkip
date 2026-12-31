@@ -1,0 +1,16 @@
+SDK         = D:/Android/android-sdk
+build-tools = 35.0.0 / platform android-33
+JDK         = D:/旧档/newjava
+flavor      = hongguo (红果短剧专用版)
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
+Signer #1 certificate DN: CN=Android Debug, O=Android, C=US
+Signer #1 certificate SHA-256 digest: 9978b4142029093ac7cbf1c3dcc203be89d5f0cffb51132e349015e6011acd53
+Signer #1 certificate SHA-1 digest: 398f77a591bd12a56e7e16a35bcbda15352e7a36
+Signer #1 certificate MD5 digest: 974bdd112458dda52cd9250fb751b98e
+OK -> D:/Tools/WheelSkip/app/build/outputs/apk/hongguo/WheelSkip-Hongguo-debug.apk

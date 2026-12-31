@@ -109,23 +109,23 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("WheelSkip");
+        title.setText(R.string.app_name);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        title.setTextColor(0xFF22D3EE);
+        title.setTextColor(getColor(R.color.accent));
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText("系统级鼠标滚轮注入 · 一个滚轮，划走广告");
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        sub.setTextColor(0xFF9CA3AF);
+        sub.setTextColor(getColor(R.color.text_muted));
         root.addView(sub);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF111827);
+        bg.setColor(getColor(R.color.card_bg));
         bg.setCornerRadius(dp(12));
         card.setBackground(bg);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
@@ -182,6 +182,18 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         sbInterval.setMax(50);
         root.addView(labeledSeek("滚动间隔（每次之间）", tvIntervalValue, sbInterval));
 
+        Button btnReset = makeButton("恢复默认（15 次 / 10 ms）", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putInt(Prefs.KEY_COUNT, Prefs.DEFAULT_COUNT)
+                        .putInt(Prefs.KEY_INTERVAL, Prefs.DEFAULT_INTERVAL).apply();
+                sbCount.setProgress(Prefs.DEFAULT_COUNT - 1);
+                sbInterval.setProgress(Prefs.DEFAULT_INTERVAL / 10);
+                log("已恢复默认：15 次 / 10 ms");
+            }
+        });
+        root.addView(btnReset);
+
         swInvert = new Switch(this);
         swInvert.setText("方向反转（滚反了就打开）");
         swInvert.setTextColor(0xFFFFFFFF);
@@ -229,8 +241,8 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         tvLog = new TextView(this);
         tvLog.setTypeface(Typeface.MONOSPACE);
         tvLog.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        tvLog.setTextColor(0xFF9CA3AF);
-        tvLog.setBackgroundColor(0xFF0B1220);
+        tvLog.setTextColor(getColor(R.color.text_muted));
+        tvLog.setBackgroundColor(getColor(R.color.log_bg));
         tvLog.setPadding(dp(8), dp(8), dp(8), dp(8));
         tvLog.setMaxLines(12);
         tvLog.setMovementMethod(new ScrollingMovementMethod());
@@ -243,7 +255,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         tip.setText("原理：注入 ACTION_SCROLL + SOURCE_MOUSE 的系统级鼠标滚轮事件（与 scrcpy 同构），"
                 + "走 onGenericMotionEvent，不进入触摸分发链，广告层的触摸拦截收不到。");
         tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        tip.setTextColor(0xFF6B7280);
+        tip.setTextColor(getColor(R.color.text_hint));
         LinearLayout.LayoutParams tipLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tipLp.topMargin = dp(16);
@@ -263,7 +275,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
     private TextView valueText() {
         TextView tv = new TextView(this);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tv.setTextColor(0xFF22D3EE);
+        tv.setTextColor(getColor(R.color.accent));
         return tv;
     }
 
@@ -271,7 +283,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tv.setTextColor(0xFF6B7280);
+        tv.setTextColor(getColor(R.color.text_hint));
         tv.setPadding(0, dp(18), 0, dp(6));
         return tv;
     }
@@ -489,7 +501,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             shizukuText = "● Shizuku：已授权（API " + version + "，服务端 uid="
                     + ShizukuManager.serverUid() + "），正在启动注入进程…"
                     + (err.isEmpty() ? "" : "\n   上次错误：" + err);
-            shizukuColor = 0xFF22D3EE;
+            shizukuColor = getColor(R.color.accent);
             ShizukuManager.connect();
         }
         tvShizuku.setText(shizukuText);
