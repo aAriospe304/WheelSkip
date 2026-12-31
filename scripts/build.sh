@@ -65,19 +65,37 @@ LIBS="$BUILD/libs"
 mkdir -p "$LIBS" "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 API_AAR="$LIBS/api-13.1.5.aar"
 PROVIDER_AAR="$LIBS/provider-13.1.5.aar"
+AIDL_AAR="$LIBS/aidl-13.1.5.aar"
+SHARED_AAR="$LIBS/shared-13.1.5.aar"
+BASE_URL="https://repo1.maven.org/maven2/dev/rikka/shizuku"
 if [ ! -f "$API_AAR" ]; then
   echo "下载 Shizuku api AAR ..."
-  curl -fsSL -o "$API_AAR" "https://repo1.maven.org/maven2/dev/rikka/shizuku/api/13.1.5/api-13.1.5.aar"
+  curl -fsSL -o "$API_AAR" "$BASE_URL/api/13.1.5/api-13.1.5.aar"
 fi
 if [ ! -f "$PROVIDER_AAR" ]; then
   echo "下载 Shizuku provider AAR ..."
-  curl -fsSL -o "$PROVIDER_AAR" "https://repo1.maven.org/maven2/dev/rikka/shizuku/provider/13.1.5/provider-13.1.5.aar"
+  curl -fsSL -o "$PROVIDER_AAR" "$BASE_URL/provider/13.1.5/provider-13.1.5.aar"
 fi
-mkdir -p "$BUILD/libs/api" "$BUILD/libs/provider"
+if [ ! -f "$AIDL_AAR" ]; then
+  echo "下载 Shizuku aidl AAR ..."
+  curl -fsSL -o "$AIDL_AAR" "$BASE_URL/aidl/13.1.5/aidl-13.1.5.aar"
+fi
+if [ ! -f "$SHARED_AAR" ]; then
+  echo "下载 Shizuku shared AAR ..."
+  curl -fsSL -o "$SHARED_AAR" "$BASE_URL/shared/13.1.5/shared-13.1.5.aar"
+fi
+mkdir -p "$BUILD/libs/api" "$BUILD/libs/provider" "$BUILD/libs/aidl" "$BUILD/libs/shared"
 unzip -o -q "$API_AAR" classes.jar -d "$BUILD/libs/api"
 unzip -o -q "$PROVIDER_AAR" classes.jar -d "$BUILD/libs/provider"
+unzip -o -q "$AIDL_AAR" classes.jar -d "$BUILD/libs/aidl"
+unzip -o -q "$SHARED_AAR" classes.jar -d "$BUILD/libs/shared"
+CP_SEP=":"
+[ -n "${WINDIR:-}" ] && CP_SEP=";"
 API_JAR="$BUILD/libs/api/classes.jar"
 PROVIDER_JAR="$BUILD/libs/provider/classes.jar"
+AIDL_JAR="$BUILD/libs/aidl/classes.jar"
+SHARED_JAR="$BUILD/libs/shared/classes.jar"
+DEPS="$API_JAR$CP_SEP$PROVIDER_JAR$CP_SEP$AIDL_JAR$CP_SEP$SHARED_JAR"
 
 # ---------- 1. aapt2 编译资源 ----------
 rm -f "$BUILD/res.zip" "$BUILD/base.apk" "$BUILD/aligned.apk"
@@ -94,7 +112,7 @@ mkdir -p "$BUILD/gen"
   -R "$BUILD/res.zip" \
   --java "$BUILD/gen" \
   --min-sdk-version 26 --target-sdk-version 33 \
-  --version-code 2 --version-name 1.1.0 \
+  --version-code 3 --version-name 1.1.1 \
   --auto-add-overlay
 
 # ---------- 3. javac ----------
@@ -105,7 +123,7 @@ CP_SEP=":"
 [ -n "${WINDIR:-}" ] && CP_SEP=";"
 "$JAVAC" -source 8 -target 8 -encoding UTF-8 -nowarn -Xlint:-options \
   -bootclasspath "$PLATFORM_JAR" \
-  -classpath "$API_JAR$CP_SEP$PROVIDER_JAR" \
+  -classpath "$DEPS" \
   -d "$BUILD/classes" @"$BUILD/sources.txt"
 
 # ---------- 4. d8 -> classes.dex ----------
@@ -113,7 +131,7 @@ find "$BUILD/classes" -name '*.class' > "$BUILD/classes.txt"
 "$JAVA" -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
   --release --min-api 26 --lib "$PLATFORM_JAR" \
   --output "$BUILD/dex" \
-  @"$BUILD/classes.txt" "$API_JAR" "$PROVIDER_JAR"
+  @"$BUILD/classes.txt" "$API_JAR" "$PROVIDER_JAR" "$AIDL_JAR" "$SHARED_JAR"
 
 # ---------- 5. 把 classes.dex 塞进 APK ----------
 (cd "$BUILD/dex" && "$JAR" uf "$BUILD/base.apk" classes.dex)
