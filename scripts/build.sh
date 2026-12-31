@@ -112,7 +112,7 @@ mkdir -p "$BUILD/gen"
   -R "$BUILD/res.zip" \
   --java "$BUILD/gen" \
   --min-sdk-version 26 --target-sdk-version 33 \
-  --version-code 7 --version-name 1.4.1 \
+  --version-code 8 --version-name 1.5.0 \
   --auto-add-overlay
 
 # ---------- 3. javac ----------

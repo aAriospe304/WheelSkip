@@ -5,7 +5,6 @@ import android.content.pm.PackageManager;
 import android.os.SystemClock;
 import android.util.Log;
 
-import com.ariospe.wheelskip.VolumeKeys;
 
 import java.lang.reflect.Method;
 
@@ -79,7 +78,6 @@ public final class ShizukuManager {
                 if (inj != null) {
                     inj.destroy();
                 }
-                VolumeKeys.stop();
                 notifyState();
             }
         });
@@ -214,7 +212,6 @@ public final class ShizukuManager {
                         sInjector = injector;
                         sLastError = "";
                         fileLog("injector ready, uid=" + injector.remoteUid());
-                        VolumeKeys.startIfNeeded(sAppContext);
                     } else {
                         sLastError = injector.error();
                         fileLog("injector start failed: " + sLastError);

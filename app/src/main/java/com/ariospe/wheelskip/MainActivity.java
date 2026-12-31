@@ -35,6 +35,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
 
     private TextView tvShizuku;
     private TextView tvOverlay;
+    private TextView tvA11y;
     private TextView tvCountValue;
     private TextView tvIntervalValue;
     private TextView tvLog;
@@ -134,8 +135,10 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
 
         tvShizuku = statusLine();
         tvOverlay = statusLine();
+        tvA11y = statusLine();
         card.addView(tvShizuku);
         card.addView(tvOverlay);
+        card.addView(tvA11y);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -156,8 +159,15 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
                         Uri.parse("package:" + getPackageName())));
             }
         });
+        Button btnA11y = makeButton("③ 无障碍设置", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }
+        });
         buttons.addView(btnShizuku, weightLp());
         buttons.addView(btnOverlay, weightLp());
+        buttons.addView(btnA11y, weightLp());
         root.addView(buttons, btnRowLp);
 
         root.addView(sectionTitle("参数"));
@@ -188,7 +198,7 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         root.addView(swOverlay);
 
         swVolume = new Switch(this);
-        swVolume.setText("音量键接管（音量下 ↓，音量上 ↑，免无障碍）");
+        swVolume.setText("音量键接管（音量下 ↓，音量上 ↑，需开启无障碍）");
         swVolume.setTextColor(0xFFFFFFFF);
         swVolume.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         root.addView(swVolume);
@@ -429,8 +439,15 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             toast("请先让 Shizuku 注入进程连接成功");
             return;
         }
-        VolumeKeys.setEnabled(this, on);
+        if (on && !isAccessibilityEnabled()) {
+            swVolume.setChecked(false);
+            toast("请先开启无障碍服务「WheelSkip 音量键滚轮」");
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            return;
+        }
+        prefs.edit().putBoolean(Prefs.KEY_VOLUME_KEYS, on).apply();
         log("音量键接管：" + (on ? "开" : "关"));
+        refreshStatus();
     }
 
     private void test(final int direction) {
@@ -478,12 +495,25 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         tvShizuku.setText(shizukuText);
         tvShizuku.setTextColor(shizukuColor);
 
-        if (Prefs.isVolumeKeysEnabled(this) && ShizukuManager.isConnected()) {
-            VolumeKeys.startIfNeeded(this);
-        }
-
         tvOverlay.setText("● 悬浮窗权限：" + (Settings.canDrawOverlays(this) ? "已授权" : "未授权"));
         tvOverlay.setTextColor(Settings.canDrawOverlays(this) ? 0xFF34D399 : 0xFFF59E0B);
+
+        tvA11y.setText("● 无障碍服务：" + (isAccessibilityEnabled() ? "已开启" : "未开启"));
+        tvA11y.setTextColor(isAccessibilityEnabled() ? 0xFF34D399 : 0xFFF59E0B);
+    }
+
+    private boolean isAccessibilityEnabled() {
+        String enabled = Settings.Secure.getString(getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null) {
+            return false;
+        }
+        for (String item : enabled.split(":")) {
+            if (item.toLowerCase().startsWith(getPackageName().toLowerCase() + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
