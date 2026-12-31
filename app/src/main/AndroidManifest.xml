@@ -28,19 +28,6 @@
             android:name=".OverlayService"
             android:exported="false" />
 
-        <service
-            android:name=".WheelAccessibilityService"
-            android:exported="true"
-            android:label="@string/a11y_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
-
         <!-- Shizuku 客户端标记：让 Shizuku 以 V3 协议把 binder 送进来 -->
         <meta-data
             android:name="moe.shizuku.client.V3_SUPPORT"

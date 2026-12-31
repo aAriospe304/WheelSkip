@@ -209,7 +209,7 @@ public class OverlayService extends Service {
         int count = Prefs.getCount(this);
         int interval = Prefs.getInterval(this);
         if (!ScrollEngine.get(this).isReady()) {
-            Toast.makeText(this, "滚动不可用：请授权 Shizuku 或开启无障碍服务", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Shizuku 注入服务未连接：请先在 App 里授权 Shizuku", Toast.LENGTH_SHORT).show();
             return;
         }
         Toast.makeText(this, (direction > 0 ? "↓ " : "↑ ") + count + " 次", Toast.LENGTH_SHORT).show();

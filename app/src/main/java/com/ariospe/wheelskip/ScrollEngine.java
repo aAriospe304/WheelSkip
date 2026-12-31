@@ -14,13 +14,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 把「滚动 N 次」翻译成 N 次滚动动作。
- *
- * <p>两种后端：
- * <ul>
- *   <li>滚轮：Shizuku shell 进程注入 ACTION_SCROLL + SOURCE_MOUSE（与 scrcpy 同构）</li>
- *   <li>无障碍：节点 ACTION_SCROLL_FORWARD/BACKWARD，无效时退回 dispatchGesture 滑动（免 Shizuku）</li>
- * </ul>
+ * 把「滚 N 次」翻译成 N 个系统级鼠标滚轮事件（ACTION_SCROLL + SOURCE_MOUSE），
+ * 由 Shizuku UserService 以 shell 身份注入，与 scrcpy 的滚轮同构。
  *
  * <p>方向约定：{@code direction > 0} 表示向下滚（下一个视频），{@code direction < 0} 表示向上滚。
  */
@@ -60,14 +55,7 @@ public final class ScrollEngine {
     }
 
     public boolean isReady() {
-        int mode = Prefs.getMode(mContext);
-        if (mode == AccessibilityScroller.MODE_WHEEL) {
-            return ShizukuManager.isConnected();
-        }
-        if (mode == AccessibilityScroller.MODE_A11Y) {
-            return WheelAccessibilityService.getInstance() != null;
-        }
-        return ShizukuManager.isConnected() || WheelAccessibilityService.getInstance() != null;
+        return ShizukuManager.isConnected();
     }
 
     public void fire(int direction, int count, int intervalMs, Callback callback) {
@@ -82,18 +70,6 @@ public final class ScrollEngine {
             }
             return;
         }
-        final int mode = Prefs.getMode(mContext);
-        final boolean useWheel = mode == AccessibilityScroller.MODE_WHEEL
-                || (mode == AccessibilityScroller.MODE_AUTO && ShizukuManager.isConnected());
-        if (useWheel) {
-            fireWheel(direction, count, intervalMs, logEach, callback);
-        } else {
-            fireAccessibility(direction, count, intervalMs, callback);
-        }
-    }
-
-    private void fireWheel(final int direction, final int count, final int intervalMs,
-                           final boolean logEach, final Callback callback) {
         final IInputService service = ShizukuManager.getService();
         if (service == null) {
             if (callback != null) {
@@ -131,37 +107,6 @@ public final class ScrollEngine {
                     mBusy = false;
                 }
                 postResult(callback, done, count, anyOk);
-            }
-        });
-    }
-
-    private void fireAccessibility(final int direction, final int count, final int intervalMs,
-                                   final Callback callback) {
-        final WheelAccessibilityService service = WheelAccessibilityService.getInstance();
-        if (service == null) {
-            if (callback != null) {
-                callback.onDone(0, count, false);
-            }
-            return;
-        }
-        mBusy = true;
-        mExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                int done = 0;
-                try {
-                    // 先走节点滚动（不产生触摸事件），完全无效再退回手势滑动
-                    done = AccessibilityScroller.scrollNodes(service, direction, count, intervalMs);
-                    if (done == 0) {
-                        Log.i(TAG, "node scroll had no effect, falling back to gesture");
-                        done = AccessibilityScroller.scrollGestures(service, direction, count, intervalMs);
-                    }
-                } catch (Throwable t) {
-                    Log.e(TAG, "a11y fire failed", t);
-                } finally {
-                    mBusy = false;
-                }
-                postResult(callback, done, count, done > 0);
             }
         });
     }

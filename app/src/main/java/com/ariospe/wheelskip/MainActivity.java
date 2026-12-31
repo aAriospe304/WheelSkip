@@ -5,12 +5,13 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.method.ScrollingMovementMethod;
 import android.util.TypedValue;
@@ -19,8 +20,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -32,21 +31,28 @@ import com.ariospe.wheelskip.shizuku.ShizukuManager;
 public class MainActivity extends Activity implements ShizukuManager.StateListener {
     private static final int REQ_OVERLAY = 1001;
     private static final int REQ_NOTIFICATIONS = 1002;
+    private static final long REFRESH_INTERVAL_MS = 2000;
 
     private TextView tvShizuku;
     private TextView tvOverlay;
-    private TextView tvA11y;
     private TextView tvCountValue;
     private TextView tvIntervalValue;
     private TextView tvLog;
     private Switch swOverlay;
-    private Switch swVolume;
     private Switch swInvert;
-    private RadioGroup rgMode;
     private SeekBar sbCount;
     private SeekBar sbInterval;
     private SharedPreferences prefs;
     private boolean syncing;
+
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mRefreshRunnable = new Runnable() {
+        @Override
+        public void run() {
+            refreshStatus();
+            mHandler.postDelayed(this, REFRESH_INTERVAL_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,10 +72,18 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         super.onResume();
         syncSwitches();
         refreshStatus();
+        mHandler.postDelayed(mRefreshRunnable, REFRESH_INTERVAL_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        mHandler.removeCallbacks(mRefreshRunnable);
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        mHandler.removeCallbacksAndMessages(null);
         ShizukuManager.setStateListener(null);
         super.onDestroy();
     }
@@ -119,10 +133,8 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
 
         tvShizuku = statusLine();
         tvOverlay = statusLine();
-        tvA11y = statusLine();
         card.addView(tvShizuku);
         card.addView(tvOverlay);
-        card.addView(tvA11y);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -143,36 +155,9 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
                         Uri.parse("package:" + getPackageName())));
             }
         });
-        Button btnA11y = makeButton("③ 无障碍设置", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
         buttons.addView(btnShizuku, weightLp());
         buttons.addView(btnOverlay, weightLp());
-        buttons.addView(btnA11y, weightLp());
         root.addView(buttons, btnRowLp);
-
-        root.addView(sectionTitle("滚动方式"));
-
-        rgMode = new RadioGroup(this);
-        rgMode.setOrientation(RadioGroup.VERTICAL);
-        RadioButton rbAuto = new RadioButton(this);
-        rbAuto.setId(1);
-        rbAuto.setText("自动（有 Shizuku 用滚轮，否则用无障碍）");
-        RadioButton rbWheel = new RadioButton(this);
-        rbWheel.setId(2);
-        rbWheel.setText("仅滚轮（需要 Shizuku）");
-        RadioButton rbA11y = new RadioButton(this);
-        rbA11y.setId(3);
-        rbA11y.setText("仅无障碍（免 Shizuku）");
-        for (RadioButton rb : new RadioButton[]{rbAuto, rbWheel, rbA11y}) {
-            rb.setTextColor(0xFFFFFFFF);
-            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            rgMode.addView(rb);
-        }
-        root.addView(rgMode);
 
         root.addView(sectionTitle("参数"));
 
@@ -200,12 +185,6 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         swOverlay.setTextColor(0xFFFFFFFF);
         swOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         root.addView(swOverlay);
-
-        swVolume = new Switch(this);
-        swVolume.setText("音量键接管（音量下 ↓，音量上 ↑）");
-        swVolume.setTextColor(0xFFFFFFFF);
-        swVolume.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        root.addView(swVolume);
 
         root.addView(sectionTitle("测试"));
 
@@ -244,9 +223,8 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         root.addView(tvLog, logLp);
 
         TextView tip = new TextView(this);
-        tip.setText("原理：注入的是 ACTION_SCROLL + SOURCE_MOUSE 的系统级鼠标滚轮事件"
-                + "（和 scrcpy 滚轮完全同构）。它走 onGenericMotionEvent，不进入触摸分发链，"
-                + "广告层的触摸拦截收不到，事件直接落到短视频的列表容器，于是翻到下一个视频。");
+        tip.setText("原理：注入 ACTION_SCROLL + SOURCE_MOUSE 的系统级鼠标滚轮事件（与 scrcpy 同构），"
+                + "走 onGenericMotionEvent，不进入触摸分发链，广告层的触摸拦截收不到。");
         tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         tip.setTextColor(0xFF6B7280);
         LinearLayout.LayoutParams tipLp = new LinearLayout.LayoutParams(
@@ -374,30 +352,6 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
             }
         });
 
-        swVolume.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
-                if (syncing) {
-                    return;
-                }
-                onVolumeToggle(isChecked);
-            }
-        });
-
-        rgMode.check(Prefs.getMode(this) + 1);
-        rgMode.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(RadioGroup group, int checkedId) {
-                if (syncing) {
-                    return;
-                }
-                int mode = checkedId - 1;
-                Prefs.setMode(MainActivity.this, mode);
-                log("滚动方式 = " + (mode == 0 ? "自动" : mode == 1 ? "滚轮" : "无障碍"));
-                refreshStatus();
-            }
-        });
-
         syncing = false;
     }
 
@@ -405,8 +359,6 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         syncing = true;
         swInvert.setChecked(Prefs.isInvert(this));
         swOverlay.setChecked(Prefs.isOverlayEnabled(this));
-        swVolume.setChecked(Prefs.isVolumeKeysEnabled(this));
-        rgMode.check(Prefs.getMode(this) + 1);
         syncing = false;
     }
 
@@ -452,26 +404,9 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         refreshStatus();
     }
 
-    private void onVolumeToggle(boolean on) {
-        if (on) {
-            if (!isAccessibilityEnabled()) {
-                swVolume.setChecked(false);
-                toast("请先开启 WheelSkip 无障碍服务");
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                return;
-            }
-            prefs.edit().putBoolean(Prefs.KEY_VOLUME_KEYS, true).apply();
-            log("音量键接管：开");
-        } else {
-            prefs.edit().putBoolean(Prefs.KEY_VOLUME_KEYS, false).apply();
-            log("音量键接管：关");
-        }
-        refreshStatus();
-    }
-
     private void test(final int direction) {
         if (!ScrollEngine.get(this).isReady()) {
-            toast("当前滚动方式不可用：请授权 Shizuku，或开启无障碍服务");
+            toast("Shizuku 注入服务未连接：先点「① 授权 Shizuku」");
             return;
         }
         final int count = Prefs.getCount(this);
@@ -491,18 +426,23 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
         }
         String shizukuText;
         int shizukuColor;
+        int version = ShizukuManager.serverVersion();
         if (!ShizukuManager.isInstalled()) {
             shizukuText = "● Shizuku：未检测到（请安装并启动 Shizuku）";
             shizukuColor = 0xFFF59E0B;
         } else if (!ShizukuManager.hasPermission()) {
-            shizukuText = "● Shizuku：已检测到，未授权 → 点「① 授权 Shizuku」";
+            shizukuText = "● Shizuku：已检测到（API " + version + "），未授权 → 点「① 授权 Shizuku」";
             shizukuColor = 0xFFF59E0B;
         } else if (ShizukuManager.isConnected()) {
             int uid = ShizukuManager.uid();
-            shizukuText = "● Shizuku：已连接 · 注入服务 uid=" + uid + (uid == 2000 ? "（shell ✓）" : "（非 shell，可能无法注入）");
+            shizukuText = "● Shizuku：已连接 · 注入服务 uid=" + uid
+                    + (uid == 2000 ? "（shell ✓）" : "（非 shell，可能无法注入）");
             shizukuColor = 0xFF34D399;
         } else {
-            shizukuText = "● Shizuku：已授权，正在连接注入服务…";
+            String err = ShizukuManager.lastError();
+            shizukuText = "● Shizuku：已授权（API " + version + "，服务端 uid="
+                    + ShizukuManager.serverUid() + "），正在连接注入服务…"
+                    + (err.isEmpty() ? "" : "\n   上次错误：" + err);
             shizukuColor = 0xFF22D3EE;
             ShizukuManager.bind();
         }
@@ -511,11 +451,6 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
 
         tvOverlay.setText("● 悬浮窗权限：" + (Settings.canDrawOverlays(this) ? "已授权" : "未授权"));
         tvOverlay.setTextColor(Settings.canDrawOverlays(this) ? 0xFF34D399 : 0xFFF59E0B);
-
-        tvA11y.setText("● 无障碍服务：" + (isAccessibilityEnabled()
-                ? (WheelAccessibilityService.getInstance() != null ? "已开启（运行中）" : "已开启")
-                : "未开启"));
-        tvA11y.setTextColor(isAccessibilityEnabled() ? 0xFF34D399 : 0xFFF59E0B);
     }
 
     @Override
@@ -526,20 +461,6 @@ public class MainActivity extends Activity implements ShizukuManager.StateListen
                 refreshStatus();
             }
         });
-    }
-
-    private boolean isAccessibilityEnabled() {
-        String enabled = Settings.Secure.getString(getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (enabled == null) {
-            return false;
-        }
-        for (String item : enabled.split(":")) {
-            if (item.toLowerCase().startsWith(getPackageName().toLowerCase() + "/")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void log(String line) {

@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WheelSkip 滚轮跳广</string>
-    <string name="a11y_label">WheelSkip 音量键滚轮</string>
-    <string name="a11y_description">拦截音量键并把它变成滚轮/滑动：音量下 = 向下滚，音量上 = 向上滚。免 Shizuku 模式下用于节点滚动与手势滑动。</string>
 </resources>
