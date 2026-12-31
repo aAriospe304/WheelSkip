@@ -39,9 +39,10 @@ public final class VolumeKeyWatcher {
                                 new InputStreamReader(mProcess.getInputStream()));
                         String line;
                         while (mRunning && (line = reader.readLine()) != null) {
-                            if (line.contains("KEY_VOLUMEDOWN") && line.endsWith("DOWN")) {
+                            String s = line.trim();
+                            if (s.contains("KEY_VOLUMEDOWN") && s.endsWith("DOWN")) {
                                 mListener.onVolumeKey(true);
-                            } else if (line.contains("KEY_VOLUMEUP") && line.endsWith("DOWN")) {
+                            } else if (s.contains("KEY_VOLUMEUP") && s.endsWith("DOWN")) {
                                 mListener.onVolumeKey(false);
                             }
                         }
