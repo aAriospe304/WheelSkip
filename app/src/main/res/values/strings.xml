@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WheelSkip 滚轮跳广</string>
+    <string name="a11y_label">WheelSkip 音量键滚轮</string>
+    <string name="a11y_description">拦截音量键，把它变成系统级鼠标滚轮：音量下 = 向下滚，音量上 = 向上滚。仅用于控制滚轮，不读取屏幕内容。</string>
+</resources>
